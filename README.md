@@ -20,6 +20,22 @@ python -m grounded_or_not.cli --policy path\to\policy.txt --answer path\to\answe
 
 Each output claim includes exactly one verdict (`SUPPORTED`, `NOT_SUPPORTED`, or `PARTIALLY_SUPPORTED`), a brief reason, and the best matching policy sentence when available.
 
+## Run the Streamlit app locally
+
+Install the app dependency from the project root:
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+Start the local web interface:
+
+```powershell
+streamlit run app.py
+```
+
+Paste a reference policy and an AI-generated answer into the two text areas, then select **Check Answer**. The app uses the same local checker as the CLI and displays each claim's verdict, explanation, and matching policy evidence. It does not call an external AI service.
+
 ## Run the tests
 
 ```powershell
