@@ -23,12 +23,33 @@ class VerificationTests(unittest.TestCase):
         self.assertEqual(result.verdict, Verdict.NOT_SUPPORTED)
         self.assertEqual(result.evidence, "")
 
-    def test_mismatched_amount_is_not_fully_supported(self):
+    def test_mismatched_amount_is_unsupported(self):
         result = check_answer("Airfare is capped at $500.", "Airfare is capped at $700.")[0]
-        self.assertEqual(result.verdict, Verdict.PARTIALLY_SUPPORTED)
+        self.assertEqual(result.verdict, Verdict.NOT_SUPPORTED)
 
-    def test_negation_difference_is_not_fully_supported(self):
+    def test_negation_difference_is_unsupported(self):
         result = check_answer("Meals are not reimbursed.", "Meals are reimbursed.")[0]
+        self.assertEqual(result.verdict, Verdict.NOT_SUPPORTED)
+
+    def test_mismatched_refund_period_is_unsupported(self):
+        result = check_answer(
+            "Customers can request a refund within 30 days of purchase.",
+            "Customers can request a refund within 90 days of purchase.",
+        )[0]
+        self.assertEqual(result.verdict, Verdict.NOT_SUPPORTED)
+
+    def test_conflicting_payment_method_is_unsupported(self):
+        result = check_answer(
+            "Refunds are issued to the original payment method.",
+            "Refunds are processed in cash.",
+        )[0]
+        self.assertEqual(result.verdict, Verdict.NOT_SUPPORTED)
+
+    def test_omitted_policy_limit_is_partial(self):
+        result = check_answer(
+            "Airfare reimbursement is limited to $500.",
+            "Airfare reimbursement is available.",
+        )[0]
         self.assertEqual(result.verdict, Verdict.PARTIALLY_SUPPORTED)
 
     def test_examples_have_expected_verdicts(self):

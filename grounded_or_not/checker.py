@@ -11,6 +11,15 @@ STOP_WORDS = {
     "and", "or", "but", "while", "that", "this", "it", "its", "up", "per",
 }
 NEGATIONS = {"not", "no", "never", "neither", "nor", "cannot", "can't", "n't", "unless", "without"}
+PAYMENT_METHODS = {
+    "cash": {"cash"},
+    "original payment method": {"original", "payment", "method"},
+    "credit card": {"credit", "card"},
+    "debit card": {"debit", "card"},
+    "bank transfer": {"bank", "transfer"},
+    "check": {"check", "cheque"},
+    "cheque": {"check", "cheque"},
+}
 DETAIL = re.compile(r"\$\s?\d[\d,]*(?:\.\d+)?|\b\d[\d,]*(?:\.\d+)?\s?%?|\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:,?\s+\d{4})?\b|\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b", re.IGNORECASE)
 
 
@@ -28,6 +37,14 @@ def _negations(text: str) -> set[str]:
     if re.search(r"\w+n['’]t\b", text, re.IGNORECASE):
         found.add("n't")
     return found
+
+
+def _payment_method(text: str) -> str | None:
+    words = {word.casefold() for word in WORD.findall(text)}
+    for method, method_words in PAYMENT_METHODS.items():
+        if method_words <= words:
+            return method
+    return None
 
 
 def _score(claim: str, sentence: str) -> float:
@@ -48,11 +65,20 @@ def verify_claim(claim: str, policy: str) -> ClaimResult:
         verdict = Verdict.NOT_SUPPORTED
         explanation = "No meaningful matching policy evidence was found."
         evidence = ""
-    elif (claim_details - evidence_details) or (evidence_details - claim_details) or claim_negations != evidence_negations:
-        # A changed or absent key detail is not safe to call supported. If the
-        # topic is otherwise relevant, the policy still supports part of it.
+    elif (
+        claim_details - evidence_details
+        or claim_negations != evidence_negations
+        or (
+            _payment_method(claim) is not None
+            and _payment_method(evidence) is not None
+            and _payment_method(claim) != _payment_method(evidence)
+        )
+    ):
+        verdict = Verdict.NOT_SUPPORTED
+        explanation = "A critical detail in the claim contradicts the matching policy evidence."
+    elif evidence_details - claim_details:
         verdict = Verdict.PARTIALLY_SUPPORTED
-        explanation = "The policy matches the topic, but a number, date, amount, or negation differs or is missing."
+        explanation = "The policy supports the topic but specifies an important detail that the claim leaves out."
     elif score >= 0.75:
         verdict = Verdict.SUPPORTED
         explanation = "The claim's key terms and extracted details match the policy evidence."
